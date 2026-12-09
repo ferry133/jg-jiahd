@@ -915,6 +915,8 @@ cluster_name: "xxxxxx"
 #   kube-system/cilium           → (requires Omni cniConfig:none MachineConfigPatch)
 #   network/cloudflare-tunnel-lan→ cloudflare_lan_tunnel_token
 #   omni/omni                    → omni_gpg_key, omni_udp_lb_ip
+#   rakazo/rakazo                → rakazo_owner_email (the rest derived; see its section)
+#   hindsight/hindsight          → hindsight_anthropic_api_key
 # extras: []
 # Example:
 # extras:
@@ -1005,6 +1007,38 @@ cluster_name: "xxxxxx"
 # synophoto_flask_secret_key: ""      # python3 -c "import secrets; print(secrets.token_hex(32))"
 # synophoto_nas_username: ""          # NAS SA: FileStation + target share write + photo team-space access
 # synophoto_nas_password: ""
+
+# ── rakazo/rakazo, hindsight/hindsight (jg-extras#34) ─────────────────────────
+# Rakazo, AI bots each with a pod as its computer, at rakazo.<domain> on the
+# LAN gateway only (envoy-internal). Hindsight is its optional memory service;
+# list both to wire them together (one switch: rakazo's egress to Hindsight
+# AND permission to save a private endpoint). After the first deploy, in
+# rakazo: Settings → Memory → Hindsight → Advanced → Self-hosted, Base URL
+# http://hindsight-api.hindsight.svc.cluster.local:8888, key empty.
+#
+# rakazo_owner_email: ""              # the one account; public signup stays closed
+# hindsight_anthropic_api_key: ""     # Hindsight's OWN key, not anthropic_api_key
+# rakazo_sandbox_cpu_limit: "2"       # per bot computer; a single 4-CPU node needs "500m"
+#
+# Derived from age.key, NOT filled in: rakazo's six secrets and Hindsight's
+# database password. The owner's first-login password is RAKAZO_OWNER_PASSWORD:
+# `sops -d kubernetes/components/sops/cluster-secrets.sops.yaml` and read that
+# one key. Never paste it into a room or an issue.
+#
+# ⚠️ BEFORE ROTATING age.key, pin the current values here (each is 64
+# lowercase hex; copy them from the decrypted cluster-secrets). A new age.key
+# derives new ones: a changed ENCRYPTION_KEY makes everything rakazo stored
+# unreadable, and PostgreSQL reads its owner password only at initdb, so the
+# databases lock their own migrations out. To change an owner DB password on
+# purpose, ALTER ROLE in the database first, then pin the new value.
+# rakazo_app_db_password can change freely (every rakazo migrate re-sets it).
+# rakazo_postgres_password: ""
+# rakazo_app_db_password: ""
+# rakazo_encryption_key: ""
+# rakazo_better_auth_secret: ""
+# rakazo_screen_proxy_secret: ""
+# rakazo_owner_password: ""
+# hindsight_postgres_password: ""
 
 # ── default/mariadb ───────────────────────────────────────────────────────────
 # mariadb_lb_ip: "10.9.x.x"           # was hardcoded to 10.9.1.2 in jg-base

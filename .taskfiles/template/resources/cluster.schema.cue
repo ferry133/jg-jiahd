@@ -811,6 +811,31 @@ import (
 		linebot_auth0_client_secret: string & !=""
 		linebot_admin_session_secret: string & !=""
 	}
+	// jg-extras' rakazo/rakazo and hindsight/hindsight (jg-extras#34). The
+	// owner's email and Hindsight's own Anthropic key come from here; the rest
+	// is derived from age.key in plugin.py rakazo_config, and these optional
+	// fields only PIN a derived value (before an age.key rotation). No format
+	// constraint on the credential fields on purpose: cue vet prints the value
+	// it rejects. plugin.py checks their shape (64 lowercase hex) without
+	// echoing them, and refuses any of them set without its extra.
+	rakazo_owner_email?: string & !=""
+	rakazo_postgres_password?: string & !=""
+	rakazo_app_db_password?: string & !=""
+	rakazo_encryption_key?: string & !=""
+	rakazo_better_auth_secret?: string & !=""
+	rakazo_screen_proxy_secret?: string & !=""
+	rakazo_owner_password?: string & !=""
+	// Per bot computer; Kubernetes CPU quantity. Default 2 (in jg-extras);
+	// a single 4-CPU node needs 500m.
+	rakazo_sandbox_cpu_limit?: string & =~"^[0-9]+(\\.[0-9]+)?m?$"
+	hindsight_anthropic_api_key?: string & !=""
+	hindsight_postgres_password?: string & !=""
+	if list.Contains(extras, "rakazo/rakazo") {
+		rakazo_owner_email: string & !=""
+	}
+	if list.Contains(extras, "hindsight/hindsight") {
+		hindsight_anthropic_api_key: string & !=""
+	}
 	synophoto_auth0_domain?: string
 	synophoto_auth0_client_id?: string
 	synophoto_auth0_client_secret?: string

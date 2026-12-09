@@ -472,6 +472,77 @@ def chamber_config(data: dict) -> None:
     data['chamber_secret'] = True
 
 
+# jg-extras' rakazo/rakazo and hindsight/hindsight (jg-extras#34). Their
+# generated secrets are DERIVED from age.key, like claudecode_postgres_password
+# (jgct#85): HMAC-SHA256 of the age private key over a labelled cluster name,
+# hex. Derived rather than generated so it is stable across `task configure`
+# and recoverable from the escrowed age.key; hex because two of them are
+# interpolated into postgres:// URLs.
+#
+# ⚠️ Derived from age.key means a rotated age.key changes every one of them:
+# ENCRYPTION_KEY changing makes everything rakazo stored unreadable, and the
+# two PostgreSQL owner passwords are read only at initdb. Each therefore has a
+# cluster.yaml override, and the age.key rotation procedure must pin the
+# current values there FIRST. An override is the same shape as a derived value
+# (64 lowercase hex) -- so a pin of the old value always fits, and nothing
+# that would need URL-encoding can reach the URLs.
+#
+# Refused, the "a field that renders nothing and says nothing" kind: any
+# rakazo_* / hindsight_* field set while its extra is not listed.
+RAKAZO_EXTRA = 'rakazo/rakazo'
+HINDSIGHT_EXTRA = 'hindsight/hindsight'
+RAKAZO_DERIVED = ('postgres_password', 'app_db_password', 'encryption_key',
+                  'better_auth_secret', 'screen_proxy_secret', 'owner_password')
+HEX64 = re.compile(r'^[0-9a-f]{64}$')
+
+
+def derived_hex(label: str, cluster_name: str, file_path: str = 'age.key') -> str:
+    key = age_key('private', file_path)
+    return hmac.new(key.encode('utf-8'), f"{label}:{cluster_name}".encode('utf-8'),
+                    hashlib.sha256).hexdigest()
+
+
+def _pinned_or_derived(data: dict, field: str, label: str) -> str:
+    value = data.get(field)
+    if value is None or value == '':
+        return derived_hex(label, data['cluster_name'])
+    if not HEX64.match(str(value)):
+        # The value is never echoed: these are credentials.
+        raise ValueError(
+            f"{field} is set but is not 64 lowercase hex characters. It pins a "
+            f"value this template would otherwise derive from age.key, so it "
+            f"has that value's shape (openssl rand -hex 32 makes a new one).")
+    return str(value)
+
+
+def rakazo_config(data: dict) -> None:
+    extras = data.get('extras') or []
+    rakazo = RAKAZO_EXTRA in extras
+    hindsight = HINDSIGHT_EXTRA in extras
+    stray = [k for k in sorted(data) if
+             (k.startswith('rakazo_') and not rakazo) or
+             (k.startswith('hindsight_') and not hindsight)]
+    stray = [k for k in stray if data.get(k) not in (None, '')]
+    if stray:
+        raise KeyError(
+            f"cluster.yaml sets {', '.join(stray)} but extras does not list "
+            f"the extra that reads it ({RAKAZO_EXTRA} / {HINDSIGHT_EXTRA}), so "
+            f"it would render nothing. Add the extra, or remove the field.")
+    data['rakazo_enabled'] = rakazo
+    data['hindsight_enabled'] = hindsight
+    if rakazo:
+        for name in RAKAZO_DERIVED:
+            data[f'rakazo_{name}'] = _pinned_or_derived(
+                data, f'rakazo_{name}', f'rakazo-{name.replace("_", "-")}')
+        # Both halves of the Hindsight wiring follow one switch (jg-extras#34).
+        data['rakazo_hindsight'] = 'on' if hindsight else 'off'
+    if hindsight:
+        data['hindsight_postgres_password'] = _pinned_or_derived(
+            data, 'hindsight_postgres_password', 'hindsight-postgres-password')
+
+
+
+
 # Return the Flux / GitHub push token from github-push-token.txt
 def github_push_token(file_path: str = 'github-push-token.txt') -> str:
     try:
@@ -1439,6 +1510,7 @@ class Plugin(makejinja.plugin.Plugin):
             }
         netdev_config(data)
         ha_mcp_config(data)
+        rakazo_config(data)
         chamber_config(data)
         im_session_keep_config(data)
         # Backups are encrypted to the cluster's own age public key, taken from

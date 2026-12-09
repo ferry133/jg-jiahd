@@ -1018,7 +1018,7 @@ cluster_name: "xxxxxx"
 #
 # rakazo_owner_email: ""              # the one account; public signup stays closed
 # hindsight_anthropic_api_key: ""     # Hindsight's OWN key, not anthropic_api_key
-# rakazo_sandbox_cpu_limit: "2"       # per bot computer; a single 4-CPU node needs "500m"
+# rakazo_sandbox_cpu_limit: "2000m"   # per bot computer, ALWAYS millicores with the m; one 4-CPU node needs "500m"
 #
 # Derived from age.key, NOT filled in: rakazo's six secrets and Hindsight's
 # database password. The owner's first-login password is RAKAZO_OWNER_PASSWORD:

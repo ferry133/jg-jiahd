@@ -825,9 +825,11 @@ import (
 	rakazo_better_auth_secret?: string & !=""
 	rakazo_screen_proxy_secret?: string & !=""
 	rakazo_owner_password?: string & !=""
-	// Per bot computer; Kubernetes CPU quantity. Default 2 (in jg-extras);
-	// a single 4-CPU node needs 500m.
-	rakazo_sandbox_cpu_limit?: string & =~"^[0-9]+(\\.[0-9]+)?m?$"
+	// Per bot computer, in millicores. Default 2000m (in jg-extras); a single
+	// 4-CPU node needs 500m. The m is required: a bare "2" reaches the
+	// ConfigMap as an integer after Flux substitution and is refused
+	// (jg-extras#38, jgct#282).
+	rakazo_sandbox_cpu_limit?: string & =~"^[1-9][0-9]*m$"
 	hindsight_anthropic_api_key?: string & !=""
 	hindsight_postgres_password?: string & !=""
 	if list.Contains(extras, "rakazo/rakazo") {
@@ -924,12 +926,14 @@ import (
 	// Kubernetes creates on its own). A namespace added to jg-base later is NOT
 	// covered until it is added here. `home-assistant` added 2026-10-26 for the
 	// jg-extras Home Assistant extra (jg-extras#13), before the extra moves in.
+	// `hindsight`, `rakazo`, `rakazo-sandboxes` added 2026-12-10 (jgct#282): jg-extras#35
+	// brought them into jg-extras main and jgct#281 missed them.
 	#ReservedNamespaces: [
 		"cert-manager", "claudecode", "db", "default", "factory",
-		"flux-system", "freepbx", "home-assistant", "ingress-nginx", "kube-node-lease",
-		"kube-public", "kube-system", "lan-address", "linebot",
+		"flux-system", "freepbx", "hindsight", "home-assistant", "ingress-nginx",
+		"kube-node-lease", "kube-public", "kube-system", "lan-address", "linebot",
 		"longhorn-system", "monitoring", "mqtt", "network", "observability",
-		"omni", "storage",
+		"omni", "rakazo", "rakazo-sandboxes", "storage",
 	]
 
 	// RFC 1123 label: the name becomes a Namespace (default `[name]`) and the

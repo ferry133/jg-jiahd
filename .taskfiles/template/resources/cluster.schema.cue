@@ -830,6 +830,16 @@ import (
 	// ConfigMap as an integer after Flux substitution and is refused
 	// (jg-extras#38, jgct#282).
 	rakazo_sandbox_cpu_limit?: string & =~"^[1-9][0-9]*m$"
+	// The public route behind an Auth0 gate (jg-extras#41). Off unless true.
+	// The four below default to claudecode_auth0_* / claudecode_allowed_emails
+	// and only pin a different tenant; plugin.py refuses a pin while the route
+	// is off, and an on route with any of the four still empty. No format
+	// constraint on the credential fields, as above.
+	rakazo_external?: bool
+	rakazo_auth0_domain?: string & !=""
+	rakazo_auth0_client_id?: string & !=""
+	rakazo_auth0_client_secret?: string & !=""
+	rakazo_allowed_emails?: string & !=""
 	hindsight_anthropic_api_key?: string & !=""
 	hindsight_postgres_password?: string & !=""
 	if list.Contains(extras, "rakazo/rakazo") {

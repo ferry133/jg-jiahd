@@ -1020,6 +1020,20 @@ cluster_name: "xxxxxx"
 # hindsight_anthropic_api_key: ""     # Hindsight's OWN key, not anthropic_api_key
 # rakazo_sandbox_cpu_limit: "2000m"   # per bot computer, ALWAYS millicores with the m; one 4-CPU node needs "500m"
 #
+# Public access (jg-extras#41): rakazo.<domain> on envoy-external behind an
+# Auth0 login gate; only the bot-screen path /novnc/session/ bypasses it
+# (rakazo checks its own signed link there). Off unless set. The gate uses
+# this cluster's claude-code Auth0 app and allowlist (claudecode_auth0_*,
+# claudecode_allowed_emails) unless pinned below. Before turning it on,
+# register https://rakazo.<domain>/oauth2/callback as a callback, and
+# https://rakazo.<domain> as a logout URL and web origin, in that Auth0 app.
+# The LAN route stays as it is (no gate).
+# rakazo_external: true
+# rakazo_auth0_domain: ""             # only to use a different Auth0 app than claude-code's
+# rakazo_auth0_client_id: ""
+# rakazo_auth0_client_secret: ""
+# rakazo_allowed_emails: ""           # comma-separated; defaults to claudecode_allowed_emails
+#
 # Derived from age.key, NOT filled in: rakazo's six secrets and Hindsight's
 # database password. The owner's first-login password is RAKAZO_OWNER_PASSWORD:
 # `sops -d kubernetes/components/sops/cluster-secrets.sops.yaml` and read that

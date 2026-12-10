@@ -515,6 +515,56 @@ def _pinned_or_derived(data: dict, field: str, label: str) -> str:
     return str(value)
 
 
+# rakazo's public route behind an Auth0 gate (jg-extras#41). Off unless
+# cluster.yaml says `rakazo_external: true`; listing the extra alone never puts
+# it on the internet. When on, the gate's four Auth0 values default to the
+# cluster's own claude-code customer tenant (claudecode_auth0_* and
+# claudecode_allowed_emails -- ferry133 chose sharing that app for jg-jiahd,
+# 2026-12-10) and each can be pinned with rakazo_*. The cookie secret is
+# derived from age.key under its own label, so it never equals the
+# claude-code instances' cookie.
+#
+# Refused: a rakazo_auth0_* / rakazo_allowed_emails pin while the route is off
+# (it would render nothing and say nothing), and a route that is on with any
+# of the four still empty after the fallback (an empty issuer or allowlist is
+# a gate that either fails to start or admits nobody -- better at render time).
+RAKAZO_EXTERNAL_FIELDS = (
+    ('auth0_domain', 'claudecode_auth0_domain'),
+    ('auth0_client_id', 'claudecode_auth0_client_id'),
+    ('auth0_client_secret', 'claudecode_auth0_client_secret'),
+    ('allowed_emails', 'claudecode_allowed_emails'),
+)
+
+
+def rakazo_external_config(data: dict) -> None:
+    on = data.get('rakazo_external') is True
+    data['rakazo_external_state'] = 'on' if on else 'off'
+    pins = [f'rakazo_{f}' for f, _ in RAKAZO_EXTERNAL_FIELDS
+            if data.get(f'rakazo_{f}') not in (None, '')]
+    if not on:
+        if pins:
+            raise KeyError(
+                f"cluster.yaml sets {', '.join(pins)} but rakazo_external is not "
+                f"true, so the public route that reads them is off and they "
+                f"would render nothing. Set rakazo_external: true, or remove them.")
+        return
+    missing = []
+    for field, fallback in RAKAZO_EXTERNAL_FIELDS:
+        value = data.get(f'rakazo_{field}') or data.get(fallback)
+        if value in (None, ''):
+            missing.append(f'rakazo_{field} (or {fallback})')
+        data[f'rakazo_{field}'] = value
+    if missing:
+        raise KeyError(
+            "rakazo_external is true but the login gate has no value for: "
+            + ", ".join(missing) + ". Set them, or leave rakazo_external off.")
+    key = age_key('private')
+    digest = hmac.new(key.encode('utf-8'),
+                      f"rakazo-oauth2-cookie:{data['cluster_name']}".encode('utf-8'),
+                      hashlib.sha256).digest()
+    data['rakazo_oauth2_cookie_secret'] = base64.urlsafe_b64encode(digest).decode('utf-8')
+
+
 def rakazo_config(data: dict) -> None:
     extras = data.get('extras') or []
     rakazo = RAKAZO_EXTRA in extras
@@ -536,6 +586,7 @@ def rakazo_config(data: dict) -> None:
                 data, f'rakazo_{name}', f'rakazo-{name.replace("_", "-")}')
         # Both halves of the Hindsight wiring follow one switch (jg-extras#34).
         data['rakazo_hindsight'] = 'on' if hindsight else 'off'
+        rakazo_external_config(data)
     if hindsight:
         data['hindsight_postgres_password'] = _pinned_or_derived(
             data, 'hindsight_postgres_password', 'hindsight-postgres-password')

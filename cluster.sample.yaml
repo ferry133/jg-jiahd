@@ -1034,6 +1034,17 @@ cluster_name: "xxxxxx"
 # rakazo_auth0_client_secret: ""
 # rakazo_allowed_emails: ""           # comma-separated; defaults to claudecode_allowed_emails
 #
+# Public access WITHOUT the gate (jg-extras#44): the Rakazo mobile app cannot
+# get through the Auth0 gate (it checks the server and gets a login page), so
+# a cluster whose owner uses the app can drop the gate. Then rakazo's own
+# sign-in page and its whole API are on the internet, protected by rakazo's
+# own login only: sign-up closed, 10 sign-in attempts per 15 minutes, no
+# second factor. Read "external open: what it exposes" in jg-extras'
+# rakazo README before setting this. Leave the four rakazo_auth0_* /
+# rakazo_allowed_emails lines out; with no gate they are refused.
+# rakazo_external: true
+# rakazo_external_gate: false
+#
 # Derived from age.key, NOT filled in: rakazo's six secrets and Hindsight's
 # database password. The owner's first-login password is RAKAZO_OWNER_PASSWORD:
 # `sops -d kubernetes/components/sops/cluster-secrets.sops.yaml` and read that

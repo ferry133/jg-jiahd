@@ -836,6 +836,10 @@ import (
 	// is off, and an on route with any of the four still empty. No format
 	// constraint on the credential fields, as above.
 	rakazo_external?: bool
+	// false: the public route with no gate, Rakazo's own login only
+	// (jg-extras#44; the mobile app cannot pass the gate). Default: gated.
+	// plugin.py refuses it while rakazo_external is not true.
+	rakazo_external_gate?: bool
 	rakazo_auth0_domain?: string & !=""
 	rakazo_auth0_client_id?: string & !=""
 	rakazo_auth0_client_secret?: string & !=""

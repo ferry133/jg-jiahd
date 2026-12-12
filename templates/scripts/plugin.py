@@ -536,12 +536,31 @@ RAKAZO_EXTERNAL_FIELDS = (
 )
 
 
+#
+# rakazo_external_gate: false (jg-extras#44) keeps the public route and drops
+# the gate: state `open`, Rakazo's own login only. The mobile app cannot pass
+# the Auth0 gate (its server probe gets a login redirect, not JSON). Default
+# is the gate. Refused: rakazo_external_gate set while the route is off, and
+# a gate pin while the gate is off -- both would render nothing.
 def rakazo_external_config(data: dict) -> None:
-    on = data.get('rakazo_external') is True
-    data['rakazo_external_state'] = 'on' if on else 'off'
+    external = data.get('rakazo_external') is True
+    gate = data.get('rakazo_external_gate')
+    on = external and gate is not False
+    data['rakazo_external_state'] = 'on' if on else ('open' if external else 'off')
     pins = [f'rakazo_{f}' for f, _ in RAKAZO_EXTERNAL_FIELDS
             if data.get(f'rakazo_{f}') not in (None, '')]
+    if not external and gate is not None:
+        raise KeyError(
+            "cluster.yaml sets rakazo_external_gate but rakazo_external is not "
+            "true, so there is no public route for it to gate or ungate. Set "
+            "rakazo_external: true, or remove it.")
     if not on:
+        if pins and external:
+            raise KeyError(
+                f"cluster.yaml sets {', '.join(pins)} but rakazo_external_gate is "
+                f"false, so the login gate that reads them is not deployed and "
+                f"they would render nothing. Remove them, or drop "
+                f"rakazo_external_gate: false.")
         if pins:
             raise KeyError(
                 f"cluster.yaml sets {', '.join(pins)} but rakazo_external is not "
